@@ -55,4 +55,4 @@ This directory contains the 574-model DFT datasets, train/test splitting scripts
    python shap_analysis.py
    ```
 4. **Repeat the same steps inside `deltaG_O3/`** to reproduce the $\Delta G_{*\text{O}_3}$ model and SHAP plots.
-5. **Direct inference:** Load `model/xgboost_model.joblib` via `joblib.load(...)` with the 25 input features listed in `src/train_xgboost.py`.
+5. **Direct inference & reproducibility note:** Load the provided `model/xgboost_model.joblib` via `joblib.load(...)` with the 25 input features listed in `src/train_xgboost.py` to reproduce the exact manuscript test metrics ($\Delta E_{\text{H}_2\text{O}}$: $R^2 = 0.911$, $\text{MAE} = 0.117\text{ eV}$; $\Delta G_{*\text{O}_3}$: $R^2 = 0.873$, $\text{MAE} = 0.222\text{ eV}$). Retraining from scratch with `train_xgboost.py` under newer major versions of `xgboost` may produce minor floating-point or early-stopping variations.

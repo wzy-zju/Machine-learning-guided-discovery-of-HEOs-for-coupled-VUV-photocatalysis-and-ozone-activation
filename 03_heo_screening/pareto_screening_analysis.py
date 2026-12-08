@@ -5,16 +5,31 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
-INPUT_FILE = Path("196_result.xlsx")
-OUTPUT_EXCEL = Path("pareto_screening_results.xlsx")
-OUTPUT_CSV = Path("pareto_screening_results.csv")
-RAW_PLOT = Path("pareto_scatter_raw.png")
-NORM_PLOT = Path("pareto_scatter_normalized.png")
-SUMMARY_FILE = Path("pareto_summary.txt")
+BASE_DIR = Path(__file__).resolve().parent
+FONT_FAMILY = "Arial"
+plt.rcParams["font.family"] = FONT_FAMILY
+
+INPUT_FILE = BASE_DIR / "196_result.xlsx"
+OUTPUT_EXCEL = BASE_DIR / "pareto_screening_results.xlsx"
+OUTPUT_CSV = BASE_DIR / "pareto_screening_results.csv"
+RAW_PLOT = BASE_DIR / "pareto_scatter_raw.png"
+NORM_PLOT = BASE_DIR / "pareto_scatter_normalized.png"
+NORM_PLOT_NO_LABELS = BASE_DIR / "pareto_scatter_normalized_no_sample_labels.png"
+NORM_LEGEND = BASE_DIR / "pareto_legend.png"
+SUMMARY_FILE = BASE_DIR / "pareto_summary.txt"
 
 SAMPLE_COL = "sample_id"
 G_COL = "predicted_label_deltaG_O3_eV"
 E_COL = "predicted_label_deltaE_diss_eV"
+NORMALIZED_HIGHLIGHT_IDS = ["HEO-116", "HEO-54"]
+NORMALIZED_STAR_ID = "HEO-195"
+AXIS_FONT_SIZE = 24
+ANNOTATION_FONT_SIZE = 20
+LEGEND_FONT_SIZE = 23
+TEXT_FONT_WEIGHT = "bold"
+AXIS_SPINE_WIDTH = 2.4
+NORMALIZED_X_LIMITS = (-0.18, 1.05)
+NORMALIZED_Y_LIMITS = (-0.18, 1.05)
 
 
 def min_max_normalize(series: pd.Series) -> pd.Series:
@@ -67,9 +82,22 @@ def annotate_points(ax, data: pd.DataFrame, x_col: str, y_col: str, color: str) 
             (row[x_col], row[y_col]),
             textcoords="offset points",
             xytext=(5, 4),
-            fontsize=8,
+            fontsize=ANNOTATION_FONT_SIZE,
+            fontfamily=FONT_FAMILY,
+            fontweight=TEXT_FONT_WEIGHT,
             color=color,
         )
+
+
+def style_axes_text_and_spines(ax) -> None:
+    ax.xaxis.label.set_fontweight(TEXT_FONT_WEIGHT)
+    ax.yaxis.label.set_fontweight(TEXT_FONT_WEIGHT)
+    ax.title.set_fontweight(TEXT_FONT_WEIGHT)
+    for tick_label in ax.get_xticklabels() + ax.get_yticklabels():
+        tick_label.set_fontweight(TEXT_FONT_WEIGHT)
+    for spine in ax.spines.values():
+        spine.set_linewidth(AXIS_SPINE_WIDTH)
+    ax.tick_params(axis="both", width=AXIS_SPINE_WIDTH)
 
 
 def plot_raw_space(df: pd.DataFrame, best_row: pd.Series) -> None:
@@ -83,7 +111,7 @@ def plot_raw_space(df: pd.DataFrame, best_row: pd.Series) -> None:
         c="#d94841",
         s=85,
         alpha=0.95,
-        label="Pareto front",
+        label="Extreme Pareto candidates",
     )
     plt.scatter(
         best_row[E_COL],
@@ -102,65 +130,110 @@ def plot_raw_space(df: pd.DataFrame, best_row: pd.Series) -> None:
     plt.xlabel("predicted_label_deltaE_diss_eV")
     plt.ylabel("predicted_label_deltaG_O3_eV")
     plt.title("Pareto Screening in Raw Objective Space")
+    style_axes_text_and_spines(plt.gca())
     plt.grid(True, linestyle="--", alpha=0.25)
-    plt.legend()
+    plt.legend(prop={"size": LEGEND_FONT_SIZE, "weight": TEXT_FONT_WEIGHT})
     plt.tight_layout()
     plt.savefig(RAW_PLOT, dpi=300)
     plt.close()
 
 
-def plot_normalized_space(df: pd.DataFrame, best_row: pd.Series) -> None:
-    plt.figure(figsize=(10, 7))
-    plt.scatter(df["E_norm"], df["G_norm"], c="#9aa0a6", s=55, alpha=0.8, label="All samples")
+def plot_normalized_space(
+    df: pd.DataFrame,
+    output_path: Path,
+    show_sample_labels: bool,
+) -> None:
+    fig, ax = plt.subplots(figsize=(10, 7))
+    ax.scatter(df["E_norm"], df["G_norm"], c="#9aa0a6", s=55, alpha=0.8, label="All samples")
 
-    pareto_df = df[df["is_pareto_front"]].sort_values(by=["E_norm", "G_norm"])
-    plt.scatter(
-        pareto_df["E_norm"],
-        pareto_df["G_norm"],
+    highlight_ids = NORMALIZED_HIGHLIGHT_IDS + [NORMALIZED_STAR_ID]
+    highlight_df = df[df[SAMPLE_COL].isin(NORMALIZED_HIGHLIGHT_IDS)]
+    star_df = df[df[SAMPLE_COL] == NORMALIZED_STAR_ID]
+    missing_highlights = sorted(set(highlight_ids) - set(df[SAMPLE_COL]))
+    if missing_highlights:
+        raise ValueError(f"Missing highlighted sample IDs: {missing_highlights}")
+
+    ax.scatter(
+        highlight_df["E_norm"],
+        highlight_df["G_norm"],
         c="#d94841",
-        s=85,
+        s=95,
         alpha=0.95,
-        label="Pareto front",
-    )
-    plt.plot(
-        pareto_df["E_norm"],
-        pareto_df["G_norm"],
-        color="#d94841",
-        linewidth=1.3,
-        alpha=0.8,
-    )
-    plt.scatter(
-        0,
-        0,
-        c="#2ca02c",
-        s=120,
-        marker="X",
         edgecolors="black",
         linewidths=0.8,
-        label="Ideal point (0, 0)",
+        label="Pareto candidates",
     )
-    plt.scatter(
-        best_row["E_norm"],
-        best_row["G_norm"],
+    ax.scatter(
+        star_df["E_norm"],
+        star_df["G_norm"],
         c="#1f77b4",
         s=180,
         marker="*",
+        alpha=0.95,
         edgecolors="black",
         linewidths=0.8,
         label="Best overall",
     )
+    if show_sample_labels:
+        annotate_points(ax, highlight_df, "E_norm", "G_norm", "#8c2d04")
+        annotate_points(ax, star_df, "E_norm", "G_norm", "#0b3c6f")
 
-    annotate_points(plt.gca(), pareto_df, "E_norm", "G_norm", "#8c2d04")
-    annotate_points(plt.gca(), pd.DataFrame([best_row]), "E_norm", "G_norm", "#0b3c6f")
-
-    plt.xlabel("E_norm")
-    plt.ylabel("G_norm")
-    plt.title("Pareto Screening in Normalized Objective Space")
-    plt.grid(True, linestyle="--", alpha=0.25)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(NORM_PLOT, dpi=300)
+    ax.set_xlabel(r"Normalized predicted $\mathbf{\Delta E_{\mathbf{H_2O}}}$", fontsize=AXIS_FONT_SIZE)
+    ax.set_ylabel(r"Normalized predicted $\mathbf{\Delta G_{*\mathbf{O_3}}}$", fontsize=AXIS_FONT_SIZE)
+    ax.tick_params(axis="both", labelsize=AXIS_FONT_SIZE)
+    style_axes_text_and_spines(ax)
+    ax.grid(False)
+    ax.set_xlim(NORMALIZED_X_LIMITS)
+    ax.set_ylim(NORMALIZED_Y_LIMITS)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=300)
     plt.close()
+
+
+def plot_normalized_legend(output_path: Path) -> None:
+    fig, ax = plt.subplots(figsize=(10, 1.4))
+    ax.set_axis_off()
+
+    ax.scatter([], [], c="#9aa0a6", s=55, alpha=0.8, label="All samples")
+    ax.scatter(
+        [],
+        [],
+        c="#d94841",
+        s=95,
+        alpha=0.95,
+        edgecolors="black",
+        linewidths=0.8,
+        label="Pareto candidates",
+    )
+    ax.scatter(
+        [],
+        [],
+        c="#1f77b4",
+        s=180,
+        marker="*",
+        alpha=0.95,
+        edgecolors="black",
+        linewidths=0.8,
+        label="Best overall",
+    )
+    fig.legend(
+        *ax.get_legend_handles_labels(),
+        loc="center",
+        ncol=3,
+        prop={"size": LEGEND_FONT_SIZE, "weight": TEXT_FONT_WEIGHT},
+        framealpha=0.9,
+        markerscale=1.3,
+        handletextpad=0.7,
+        columnspacing=1.8,
+    )
+    fig.savefig(
+        output_path,
+        dpi=300,
+        transparent=True,
+        bbox_inches="tight",
+        pad_inches=0.04,
+    )
+    plt.close(fig)
 
 
 def build_summary_text(pareto_df: pd.DataFrame, best_row: pd.Series, top5_df: pd.DataFrame) -> str:
@@ -210,6 +283,7 @@ def main() -> None:
         )
 
     analysis_df = df[required_columns].copy()
+    analysis_df[SAMPLE_COL] = analysis_df[SAMPLE_COL].astype(str).str.replace(r"^\d+HEO-", "HEO-", regex=True)
     analysis_df["G_norm"] = min_max_normalize(analysis_df[G_COL])
     analysis_df["E_norm"] = min_max_normalize(analysis_df[E_COL])
     analysis_df["is_pareto_front"] = identify_pareto_front(analysis_df, "G_norm", "E_norm")
@@ -241,7 +315,9 @@ def main() -> None:
     ranked_df.to_csv(OUTPUT_CSV, index=False, encoding="utf-8-sig")
 
     plot_raw_space(ranked_df, best_row)
-    plot_normalized_space(ranked_df, best_row)
+    plot_normalized_space(ranked_df, NORM_PLOT, show_sample_labels=True)
+    plot_normalized_space(ranked_df, NORM_PLOT_NO_LABELS, show_sample_labels=False)
+    plot_normalized_legend(NORM_LEGEND)
 
     summary_text = build_summary_text(pareto_df, best_row, top5_df)
     SUMMARY_FILE.write_text(summary_text, encoding="utf-8")

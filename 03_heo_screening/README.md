@@ -8,7 +8,7 @@ This directory contains the inference script, the 196-candidate predicted descri
 
 - `196_result.xlsx`: Predicted $\Delta E_{\text{H}_2\text{O}}$ and $\Delta G_{*\text{O}_3}$ values (in eV) for the 196 six-component (Ti–V–Cr–Nb–Mo–W) HEO candidate compositions.
 - `predict_candidates.py`: Inference script to load a trained XGBoost model from `../02_ml_models/` and predict $\Delta E_{\text{H}_2\text{O}}$ or $\Delta G_{*\text{O}_3}$ for any candidate feature CSV.
-- `pareto_screening_analysis.py`: Performs min–max normalization, Pareto-front identification, ideal-point Euclidean distance ranking, and outputs the ranked table (`pareto_screening_results.csv` / `.xlsx`), summary (`pareto_summary.txt`), and scatter plots.
+- `pareto_screening_analysis.py`: Performs min–max normalization, Pareto-front identification, ideal-point Euclidean distance ranking, and outputs the ranked table (`pareto_screening_results.csv` / `.xlsx`), summary (`pareto_summary.txt`), and publication-style scatter plots (`pareto_scatter_raw.png`, `pareto_scatter_normalized.png`, `pareto_scatter_normalized_no_sample_labels.png`, and `pareto_legend.png`). Can be executed from any working directory.
 
 ---
 
